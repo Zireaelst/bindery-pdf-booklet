@@ -3,11 +3,14 @@ import type { Block, BookletSettings, PageSize, SourceDocument } from "@/lib/typ
 import { FONT_FAMILY, MONO_FAMILY } from "./fonts";
 
 // Page metrics in PDF points, per supported size.
-const PAGE: Record<PageSize, { width: number; marginX: number; marginTop: number; marginBottom: number }> = {
-  A4: { width: 595.28, marginX: 72, marginTop: 64, marginBottom: 72 },
-  A5: { width: 419.53, marginX: 50, marginTop: 52, marginBottom: 60 },
-  LETTER: { width: 612, marginX: 72, marginTop: 64, marginBottom: 72 },
+const PAGE: Record<PageSize, { width: number; height: number; marginX: number; marginTop: number; marginBottom: number }> = {
+  A4: { width: 595.28, height: 841.89, marginX: 72, marginTop: 64, marginBottom: 72 },
+  A5: { width: 419.53, height: 595.28, marginX: 50, marginTop: 52, marginBottom: 60 },
+  LETTER: { width: 612, height: 792, marginX: 72, marginTop: 64, marginBottom: 72 },
 };
+
+// Vertical offset (in points, from the page top) of the fixed page-number footer.
+const PAGE_NUMBER_OFFSET = 26 + 13; // footer margin + approx. line height at 8.5pt
 
 const INK = "#1a1a1a";
 const MUTED = "#8a8a8a";
@@ -37,9 +40,15 @@ function makeStyles(settings: BookletSettings) {
       paddingBottom: PAGE[settings.pageSize].marginBottom,
       lineHeight: 1.55,
     },
+    // `top` (not `bottom`) is deliberate: an absolutely-positioned `fixed` Text
+    // anchored with `bottom` on a page whose content overflows to multiple pages
+    // hits a layout-engine bug in @react-pdf/renderer 4.5.1 that emits a garbage
+    // float for the node's position, which pdfkit then rejects with
+    // "unsupported number: <huge float>". Anchoring from the top avoids that
+    // codepath and renders at the same visual position.
     pageNumber: {
       position: "absolute",
-      bottom: 26,
+      top: PAGE[settings.pageSize].height - PAGE_NUMBER_OFFSET,
       left: 0,
       right: 0,
       textAlign: "center",
